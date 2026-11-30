@@ -59,13 +59,13 @@ public class JasyptUtil {
     }
 
     public static void main(String[] args) {
-        String raw = "1TmpAv0Eqp2mDRmiHRzzjOMzDnlesgHx/egaDre6VDJKMXjgSXDu+T4Vo2NB+ss9";
+        String raw = "CJxcjBX32ab22ZBJhZUK@rabbitmq";
         String enc = encrypt(raw);
-        String dec = decrypt(raw);
+//        String dec = decrypt(raw);
 
         System.out.println("原文：" + raw);
         System.out.println("密文：" + enc);
-        System.out.println("解密：" + dec);
+//        System.out.println("解密：" + dec);
 //        System.out.println("校验：" + raw.equals(dec));
     }
 }
