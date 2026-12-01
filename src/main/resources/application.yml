@@ -1,1 +1,8 @@
+server:
+  port: 19016
 
+# 本地 Netty 连通性测试客户端，默认关闭。
+# 需要验证时启用：--netty.local-test.enabled=true
+# netty:
+#   local-test:
+#     enabled: true

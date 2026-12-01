@@ -1,5 +1,7 @@
 package org.wangyao.testjenkins02.code.mqtt;
 
+import org.wangyao.testjenkins02.code.netty.ProtocolFrame;
+
 /**
  *
  * @author WangYao
@@ -10,5 +12,5 @@ public interface ProtocolAdapter {
 
     String getProtocol();
 
-    DeviceMessage decode(byte[] payload);
+    DeviceMessage1 decode(ProtocolFrame payload);
 }

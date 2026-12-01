@@ -3,83 +3,108 @@ package org.wangyao.testjenkins02.code.netty;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.*;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelOption;
 import io.netty.channel.nio.NioEventLoopGroup;
-import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import io.netty.util.CharsetUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
+import javax.annotation.Resource;
+import java.nio.charset.StandardCharsets;
 
 @Slf4j
+@Component
+@ConditionalOnProperty(name = "netty.local-test.enabled", havingValue = "true")
 public class NettyLocalTestClient {
-    // 本地服务地址端口，改成你本地服务
-    private static final String HOST = "172.25.230.230";
-    private static final int PORT = 10011;
 
-    public static void main(String[] args) throws InterruptedException {
-        NioEventLoopGroup workerGroup = new NioEventLoopGroup(1);
+    static final String DEFAULT_HOST = "127.0.0.1";
+    static final int DEFAULT_PORT = 10011;
+    static final String TEST_PAYLOAD = "{\"deviceId\":\"TCP-UAV-V1\"}";
+
+    @Resource
+    private DeviceChannelInitializer deviceChannelInitializer;
+
+    private final String host;
+    private final int port;
+
+    private NioEventLoopGroup workerGroup;
+
+    private volatile ChannelFuture channelFuture;
+
+    public NettyLocalTestClient() {
+        this(DEFAULT_HOST, DEFAULT_PORT);
+    }
+
+    NettyLocalTestClient(String host, int port) {
+        this.host = host;
+        this.port = port;
+    }
+
+//    @PostConstruct
+    public void start() {
+        // 单独起线程连接，避免阻塞 Spring Boot 启动
+        Thread thread = new Thread(this::connect, "netty-local-test-client");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void connect() {
+        workerGroup = new NioEventLoopGroup(1);
         try {
             Bootstrap bootstrap = new Bootstrap();
             bootstrap.group(workerGroup)
                     .channel(NioSocketChannel.class)
                     .option(ChannelOption.SO_KEEPALIVE, true)
-                    .handler(new ChannelInitializer<SocketChannel>() {
-                        @Override
-                        protected void initChannel(SocketChannel ch) {
-                            ChannelPipeline pipeline = ch.pipeline();
-                            // 这里可以添加你的 长度解码器、自定义编解码器
-                            // pipeline.addLast(new LengthFieldBasedFrameDecoder(xxx,xxx,xxx,xxx,xxx));
-                            pipeline.addLast(new TestClientHandler());
-                        }
-                    });
+                    .handler(deviceChannelInitializer);
 
-            // 发起连接
-            ChannelFuture future = bootstrap.connect(HOST, PORT).sync();
-            log.info("连接本地服务 {}:{} 成功", HOST, PORT);
+            channelFuture = bootstrap.connect(host, port).sync();
+            log.info("连接本地服务 {}:{} 成功", host, port);
 
-            // 测试发送自定义报文，替换成你组装好的sendCode字节数组
-            String testMsg = "test connect";
-            byte[] sendBytes = testMsg.getBytes();
-            byte[] data = testMsg.getBytes();
+            // 发送符合自定义协议的测试帧：
+            // magic(2) + messageType(2) + bodyLength(4) + payload
+            byte[] payload = TEST_PAYLOAD.getBytes(StandardCharsets.UTF_8);
+            byte[] frame = buildFrame(1, payload);
 
-            ByteBuf buf = Unpooled.wrappedBuffer(data);
-//            future.channel().writeAndFlush(sendBytes).sync();
-            future.channel()
-                    .writeAndFlush(Unpooled.copiedBuffer(testMsg, CharsetUtil.UTF_8))
+            channelFuture.channel()
+                    .writeAndFlush(Unpooled.copiedBuffer(frame))
                     .sync();
-            log.info("已发送测试消息:{}", testMsg);
+            log.info("已发送测试消息，messageType=1, payload={}", TEST_PAYLOAD);
 
-            // 等待通道关闭
-            future.channel().closeFuture().sync();
+            // 等待服务端关闭连接
+            channelFuture.channel().closeFuture().sync();
         } catch (Exception e) {
             log.error("连接本地Netty服务失败", e);
         } finally {
-            workerGroup.shutdownGracefully();
+            shutdown();
         }
     }
 
-    /** 客户端读写处理器 */
-    static class TestClientHandler extends SimpleChannelInboundHandler<byte[]> {
-        @Override
-        protected void channelRead0(ChannelHandlerContext ctx, byte[] msg) {
-            log.info("收到服务端返回字节:{}", new String(msg));
+    private byte[] buildFrame(int messageType, byte[] payload) {
+        ByteBuf buf = Unpooled.buffer();
+        try {
+            buf.writeShort(0x55AA);        // magic
+            buf.writeShort(messageType);   // messageType
+            buf.writeInt(payload.length);  // bodyLength
+            buf.writeBytes(payload);       // payload
+            byte[] bytes = new byte[buf.readableBytes()];
+            buf.readBytes(bytes);
+            return bytes;
+        } finally {
+            buf.release();
         }
-        // test
+    }
 
-        @Override
-        public void channelActive(ChannelHandlerContext ctx) {
-            log.info("通道激活");
+    @PreDestroy
+    public void shutdown() {
+        if (channelFuture != null) {
+            channelFuture.channel().close();
         }
-
-        @Override
-        public void channelInactive(ChannelHandlerContext ctx) {
-            log.warn("通道断开");
-        }
-
-        @Override
-        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            log.error("通道异常", cause);
-            ctx.close();
+        if (workerGroup != null) {
+            workerGroup.shutdownGracefully();
         }
     }
 }

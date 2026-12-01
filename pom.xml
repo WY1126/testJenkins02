@@ -29,6 +29,8 @@
     </scm>
     <properties>
         <java.version>1.8</java.version>
+        <!-- 覆盖 Spring Boot 2.7.1 默认管理的 4.1.78.Final，统一 netty 子模块版本 -->
+        <netty.version>4.1.110.Final</netty.version>
     </properties>
     <dependencies>
         <dependency>
@@ -136,6 +138,16 @@
             <artifactId>org.eclipse.paho.client.mqttv3</artifactId>
             <version>1.2.5</version>
         </dependency>
+
+        <!-- jasypt 3.0+ 推荐，支持 RandomIvGenerator -->
+        <!-- 原生jasypt 1.9.3，阿里云能拉到 -->
+        <dependency>
+            <groupId>org.jasypt</groupId>
+            <artifactId>jasypt</artifactId>
+            <version>1.9.3</version>
+        </dependency>
+
+
 
     </dependencies>
 
