@@ -5,13 +5,16 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.mqtt.ProtocolAdapterFactory;
 import org.wangyao.testjenkins02.code.mqtt.adapter.UavTcpProtocolAdapter;
 import org.wangyao.testjenkins02.code.netty.service.DeviceMessageService;
 import org.wangyao.testjenkins02.code.netty.service.impl.DeviceMessageServiceImpl;
 
+import javax.annotation.Resource;
 import java.net.InetSocketAddress;
 import java.util.Collections;
+import java.util.concurrent.Executor;
 
 /**
  * 真正跑业务链路的设备 TCP 服务端：
