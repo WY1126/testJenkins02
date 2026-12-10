@@ -1,5 +1,16 @@
 package org.wangyao.testjenkins02.code.netty;
 
+
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.SimpleChannelInboundHandler;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.wangyao.testjenkins02.code.mqtt.DeviceMessage1;
+import org.wangyao.testjenkins02.code.mqtt.ProtocolAdapter;
+import org.wangyao.testjenkins02.code.mqtt.ProtocolAdapterFactory;
+import org.wangyao.testjenkins02.code.netty.service.DeviceMessageService;
+
+
 /**
  *
  * @author WangYao
@@ -7,41 +18,23 @@ package org.wangyao.testjenkins02.code.netty;
  * description:
  */
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.SimpleChannelInboundHandler;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.stereotype.Component;
-import org.wangyao.testjenkins02.code.config.DeviceSerialExecutor;
-import org.wangyao.testjenkins02.code.mqtt.DeviceMessage1;
-import org.wangyao.testjenkins02.code.mqtt.ProtocolAdapter;
-import org.wangyao.testjenkins02.code.mqtt.ProtocolAdapterFactory;
-import org.wangyao.testjenkins02.code.netty.service.DeviceMessageService;
-
-import javax.annotation.Resource;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-
 @Slf4j
 @Component
-public class DeviceMessageHandler extends SimpleChannelInboundHandler<ProtocolFrame> {
+public class DeviceMessageHandlerB extends SimpleChannelInboundHandler<ProtocolFrame> {
 
-    // 注意：变量名可以不一样，但name必须和@Bean的值一致
-    @Resource(name = "deviceBusinessExecutor")
-    private Executor deviceBusinessExecutor;
-
-    @Resource
-    private DeviceSerialExecutor deviceSerialExecutor;
+//    // 注意：变量名可以不一样，但name必须和@Bean的值一致
+//    @Resource(name = "deviceBusinessExecutor")
+//    private Executor deviceBusinessExecutor;
+//
+//    @Resource
+//    private DeviceSerialExecutor deviceSerialExecutor;
 
 
     private final ProtocolAdapterFactory adapterFactory;
 
     private final DeviceMessageService messageService;
 
-    public DeviceMessageHandler(
+    public DeviceMessageHandlerB(
             ProtocolAdapterFactory adapterFactory,
             DeviceMessageService messageService) {
 
@@ -53,11 +46,8 @@ public class DeviceMessageHandler extends SimpleChannelInboundHandler<ProtocolFr
      * 收到完整协议帧后触发
      */
     @Override
-    protected void channelRead0(
-            ChannelHandlerContext ctx,
-            ProtocolFrame frame) {
-        log.info("收到完整协议{}",
-                ctx.channel().id());
+    protected void channelRead0(ChannelHandlerContext ctx, ProtocolFrame frame) {
+        log.info("收到完整协议{}", ctx.channel().id());
 
         try {
             // 1. 获取当前连接绑定的协议
@@ -74,8 +64,7 @@ public class DeviceMessageHandler extends SimpleChannelInboundHandler<ProtocolFr
             }
 
             // 2. 根据协议获取对应 Adapter
-            ProtocolAdapter adapter =
-                    adapterFactory.getAdapter(protocol);
+            ProtocolAdapter adapter = adapterFactory.getAdapter(protocol);
 
             // 3. 协议帧转换为统一设备消息
             DeviceMessage1 message = adapter.decode(frame);
@@ -95,33 +84,33 @@ public class DeviceMessageHandler extends SimpleChannelInboundHandler<ProtocolFr
             }
 
 
-//            messageService.handle(message);
+            messageService.handle(message);
 
-            // 5. 交给统一业务层处理
-            if (deviceBusinessExecutor == null) {
-                log.error("deviceBusinessExecutor 线程池bean为null");
-            }
-            if (messageService == null) {
-                log.error("messageService 为null！！");
-            }
+//            // 5. 交给统一业务层处理
+//            if (deviceBusinessExecutor == null) {
+//                log.error("deviceBusinessExecutor 线程池bean为null");
+//            }
+//            if (messageService == null) {
+//                log.error("messageService 为null！！");
+//            }
 
-            deviceBusinessExecutor.execute(() -> {
-                try {
-                    log.info("异步处理消息，message={}", message);
-                    messageService.handle(message);
-                } catch (Exception e) {
-                    log.error("异步处理消息异常", e);
-                }
-            });
-
-            try {
-                deviceSerialExecutor.execute(deviceId, () -> {
-                    messageService.handle(message);
-                });
-            } catch (RejectedExecutionException e) {
-                // 队列已满，记录日志、监控或触发可靠补偿
-                log.error("设备消息队列已满，deviceId={}", deviceId, e);
-            }
+//            deviceBusinessExecutor.execute(() -> {
+//                try {
+//                    log.info("异步处理消息，message={}", message);
+//                    messageService.handle(message);
+//                } catch (Exception e) {
+//                    log.error("异步处理消息异常", e);
+//                }
+//            });
+//
+//            try {
+//                deviceSerialExecutor.execute(deviceId, () -> {
+//                    messageService.handle(message);
+//                });
+//            } catch (RejectedExecutionException e) {
+//                // 队列已满，记录日志、监控或触发可靠补偿
+//                log.error("设备消息队列已满，deviceId={}", deviceId, e);
+//            }
 
         } catch (Exception e) {
             log.error("设备消息处理失败，channel={}",

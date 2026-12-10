@@ -1,5 +1,10 @@
 server:
-  port: 19016
+  port: 8080
+
+netty:
+  port: 9000
+  boss-threads: 1
+  worker-threads: 0
 
 # 本地 Netty 连通性测试客户端，默认关闭。
 # 需要验证时启用：--netty.local-test.enabled=true

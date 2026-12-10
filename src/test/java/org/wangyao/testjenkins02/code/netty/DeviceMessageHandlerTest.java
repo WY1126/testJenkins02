@@ -42,7 +42,7 @@ class DeviceMessageHandlerTest {
                 .thenReturn(decoded);
 
         EmbeddedChannel channel = new EmbeddedChannel(
-                new DeviceMessageHandler(adapterFactory, messageService)
+                new DeviceMessageHandlerB(adapterFactory, messageService)
         );
         channel.attr(DeviceChannelAttributes.PROTOCOL)
                 .set("TCP-UAV-V1");
@@ -62,7 +62,7 @@ class DeviceMessageHandlerTest {
     @Test
     void nullProtocolDoesNotCallService() {
         EmbeddedChannel channel = new EmbeddedChannel(
-                new DeviceMessageHandler(adapterFactory, messageService)
+                new DeviceMessageHandlerB(adapterFactory, messageService)
         );
 
         // 未绑定协议

@@ -51,7 +51,7 @@ public class DeviceChannelInitializer
         pipeline.addLast(new ProtocolFrameDecoder());
 
         // 每条连接创建独立 Handler
-        pipeline.addLast(new DeviceMessageHandler(adapterFactory, messageService)
+        pipeline.addLast(new DeviceMessageHandlerB(adapterFactory, messageService)
         );
 
         ch.attr(DeviceChannelAttributes.PROTOCOL).set("TCP-UAV-V1");
