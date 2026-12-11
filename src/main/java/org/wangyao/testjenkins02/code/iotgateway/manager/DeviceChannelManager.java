@@ -57,12 +57,12 @@ public class DeviceChannelManager {
     /**
      * 删除设备连接
      */
-    public void unregister(DeviceSession session) {
+    public boolean unregister(DeviceSession session) {
         if (session == null) {
-            return;
+            return false;
         }
-        // 只有 Map 中仍然是这个 Session，才允许删除
-        sessionMap.remove(session.getDeviceId(), session);
+
+        return sessionMap.remove(session.getDeviceId(), session);
     }
 
     /**

@@ -4,13 +4,7 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import org.springframework.stereotype.Component;
-import org.wangyao.testjenkins02.code.iotgateway.config.DeviceChannelAttr;
-import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
-import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
-import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
 import org.wangyao.testjenkins02.code.iotgateway.processor.DeviceTelemetryProcessor;
-import org.wangyao.testjenkins02.code.iotgateway.protocol.ProtocolFactory;
-import org.wangyao.testjenkins02.code.iotgateway.protocol.ProtocolParser;
 
 import java.nio.charset.StandardCharsets;
 
@@ -22,8 +16,7 @@ import java.nio.charset.StandardCharsets;
  */
 @Component
 @ChannelHandler.Sharable
-public class DeviceMessageHandler
-        extends SimpleChannelInboundHandler<String> {
+public class DeviceMessageHandler extends SimpleChannelInboundHandler<String> {
 
     private final DeviceTelemetryProcessor processor;
 
@@ -36,9 +29,6 @@ public class DeviceMessageHandler
             ChannelHandlerContext ctx,
             String message) {
 
-        processor.process(
-                ctx,
-                message.getBytes(StandardCharsets.UTF_8)
-        );
+        processor.process(ctx, message.getBytes(StandardCharsets.UTF_8));
     }
 }

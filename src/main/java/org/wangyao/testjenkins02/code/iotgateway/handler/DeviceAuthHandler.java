@@ -10,6 +10,7 @@ import org.wangyao.testjenkins02.code.iotgateway.config.DeviceChannelAttr;
 import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.service.DeviceAuthService;
+import org.wangyao.testjenkins02.code.iotgateway.service.DeviceStatusService;
 
 /**
  *
@@ -24,11 +25,13 @@ public class DeviceAuthHandler extends SimpleChannelInboundHandler<String> {
     private final ObjectMapper objectMapper;
     private final DeviceAuthService authService;
     private final DeviceChannelManager channelManager;
+    private final DeviceStatusService deviceStatusService;
 
-    public DeviceAuthHandler(ObjectMapper objectMapper, DeviceAuthService authService, DeviceChannelManager channelManager) {
+    public DeviceAuthHandler(ObjectMapper objectMapper, DeviceAuthService authService, DeviceChannelManager channelManager, DeviceStatusService deviceStatusService) {
         this.objectMapper = objectMapper;
         this.authService = authService;
         this.channelManager = channelManager;
+        this.deviceStatusService = deviceStatusService;
     }
 
     @Override
@@ -101,10 +104,7 @@ public class DeviceAuthHandler extends SimpleChannelInboundHandler<String> {
         System.out.println("设备认证成功：" + deviceId);
     }
 
-    private void sendAuthResponse(
-            ChannelHandlerContext ctx,
-            boolean success,
-            String message) {
+    private void sendAuthResponse(ChannelHandlerContext ctx, boolean success, String message) {
 
         ObjectNode response = objectMapper.createObjectNode();
 
@@ -122,27 +122,20 @@ public class DeviceAuthHandler extends SimpleChannelInboundHandler<String> {
     }
 
     @Override
-    public void channelInactive(ChannelHandlerContext ctx) {
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
 
-        DeviceSession session =
-                ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).get();
-
+        DeviceSession session = ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).get();
         if (session != null) {
-            channelManager.unregister(session);
-
-            System.out.println(
-                    "设备断开连接：" + session.getDeviceId()
-            );
+            boolean removed = channelManager.unregister(session);
+            if (removed) {
+                deviceStatusService.markOffline(session.getDeviceId());
+            }
         }
-
-        ctx.fireChannelInactive();
+        super.channelInactive(ctx);
     }
 
     @Override
-    public void exceptionCaught(
-            ChannelHandlerContext ctx,
-            Throwable cause) {
-
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         cause.printStackTrace();
         ctx.close();
     }

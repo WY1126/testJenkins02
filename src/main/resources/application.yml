@@ -1,6 +1,15 @@
 server:
   port: 8080
 
+spring:
+  redis:
+    host: localhost
+    port: 6379
+    password: 15270352655
+    database: 0
+    timeout: 3000ms
+
+
 netty:
   port: 9000
   boss-threads: 1

@@ -11,6 +11,7 @@ import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceInfo;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.service.DeviceAuthService;
+import org.wangyao.testjenkins02.code.iotgateway.service.DeviceStatusService;
 
 import java.nio.charset.StandardCharsets;
 
@@ -30,11 +31,14 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
     private final DeviceAuthService authService;
     private final DeviceChannelManager channelManager;
 
+    private final DeviceStatusService deviceStatusService;
+
     public BinaryDeviceAuthHandler(
             DeviceAuthService authService,
-            DeviceChannelManager channelManager) {
+            DeviceChannelManager channelManager, DeviceStatusService deviceStatusService) {
         this.authService = authService;
         this.channelManager = channelManager;
+        this.deviceStatusService = deviceStatusService;
     }
 
     @Override
@@ -98,9 +102,7 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
                     .authenticated(true)
                     .build();
 
-            ctx.channel()
-                    .attr(DeviceChannelAttr.SESSION_KEY)
-                    .set(newSession);
+            ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).set(newSession);
 
             channelManager.register(newSession);
 
@@ -127,8 +129,7 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
         }
 
         // 帧头
-        if ((data[0] & 0xFF) != 0xAA
-                || (data[1] & 0xFF) != 0x55) {
+        if ((data[0] & 0xFF) != 0xAA || (data[1] & 0xFF) != 0x55) {
             throw new IllegalArgumentException("帧头错误");
         }
 
@@ -144,9 +145,7 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
         }
 
         // CRC 校验
-        int expectedCrc =
-                ((data[data.length - 2] & 0xFF) << 8)
-                        | (data[data.length - 1] & 0xFF);
+        int expectedCrc = ((data[data.length - 2] & 0xFF) << 8) | (data[data.length - 1] & 0xFF);
 
         int actualCrc = crc16(data, 0, data.length - 2);
 
@@ -159,27 +158,21 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
 
         int deviceIdLength = data[index++] & 0xFF;
 
-        if (deviceIdLength == 0
-                || index + deviceIdLength + 1 > data.length - 2) {
+        if (deviceIdLength == 0 || index + deviceIdLength + 1 > data.length - 2) {
             throw new IllegalArgumentException("deviceId 长度错误");
         }
 
-        String deviceId = new String(
-                data, index, deviceIdLength, StandardCharsets.UTF_8
-        );
+        String deviceId = new String(data, index, deviceIdLength, StandardCharsets.UTF_8);
 
         index += deviceIdLength;
 
         int tokenLength = data[index++] & 0xFF;
 
-        if (tokenLength == 0
-                || index + tokenLength != data.length - 2) {
+        if (tokenLength == 0 || index + tokenLength != data.length - 2) {
             throw new IllegalArgumentException("token 长度错误");
         }
 
-        String token = new String(
-                data, index, tokenLength, StandardCharsets.UTF_8
-        );
+        String token = new String(data, index, tokenLength, StandardCharsets.UTF_8);
 
         // 调用统一认证服务
         return authService.authenticate(deviceId, token);
@@ -229,17 +222,16 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
     }
 
     @Override
-    public void channelInactive(ChannelHandlerContext ctx)
-            throws Exception {
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
 
-        DeviceSession session =
-                ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).get();
-
+        DeviceSession session = ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).get();
         if (session != null) {
-            channelManager.unregister(session);
+            boolean removed = channelManager.unregister(session);
+            if (removed) {
+                deviceStatusService.markOffline(session.getDeviceId());
+            }
         }
-
-        ctx.fireChannelInactive();
+        super.channelInactive(ctx);
     }
 
     @Override
