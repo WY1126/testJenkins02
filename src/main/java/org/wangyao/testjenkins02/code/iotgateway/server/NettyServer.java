@@ -1,53 +1,45 @@
+
 package org.wangyao.testjenkins02.code.iotgateway.server;
 
-import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.EventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.handler.codec.LineBasedFrameDecoder;
-import io.netty.handler.codec.string.StringDecoder;
-import io.netty.handler.codec.string.StringEncoder;
-import io.netty.util.CharsetUtil;
+import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.bootstrap.ServerBootstrap;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.iotgateway.handler.BinaryDeviceAuthHandler;
 import org.wangyao.testjenkins02.code.iotgateway.handler.BinaryDeviceMessageHandler;
-import org.wangyao.testjenkins02.code.iotgateway.handler.DeviceAuthHandler;
-import org.wangyao.testjenkins02.code.iotgateway.handler.DeviceMessageHandler;
+import org.wangyao.testjenkins02.code.iotgateway.handler.DeviceHeartbeatHandler;
 import org.wangyao.testjenkins02.code.iotgateway.protocol.decode.UavBinaryFrameDecoder;
 
 import javax.annotation.Resource;
+import java.util.concurrent.TimeUnit;
 
-/**
- *
- * @author WangYao
- * date: 2026/12/09/09:45
- * description:
- */
+@Slf4j
 @Component
 public class NettyServer implements SmartLifecycle {
 
     @Resource
     private ServerBootstrap serverBootstrap;
 
-//    @Resource(name = "iotDeviceMessageHandler")
-//    private DeviceMessageHandler deviceMessageHandler;
+    @Resource
+    private EventLoopGroup bossGroup;
 
     @Resource
-    private DeviceAuthHandler deviceAuthHandler;
+    private EventLoopGroup workerGroup;
 
     @Resource
     private BinaryDeviceAuthHandler binaryDeviceAuthHandler;
 
     @Resource
-    private DeviceMessageHandler deviceMessageHandler;
-
-//    @Resource
-//    private UavBinaryFrameDecoder decoder;
+    private BinaryDeviceMessageHandler binaryDeviceMessageHandler;
 
     @Resource
-    private BinaryDeviceMessageHandler binaryDeviceMessageHandler;
+    private DeviceHeartbeatHandler deviceHeartbeatHandler;
 
     @Resource
     private Integer nettyPort;
@@ -56,38 +48,34 @@ public class NettyServer implements SmartLifecycle {
 
     private volatile boolean running = false;
 
+    /**
+     * 启动 Netty 服务
+     */
     @Override
-    public void start() {
+    public synchronized void start() {
+
+        // 防止重复启动、重复绑定端口
+        if (running && serverChannel != null && serverChannel.isActive()) {
+            log.warn("Netty 服务已经启动，无需重复启动，端口：{}", nettyPort);
+            return;
+        }
 
         try {
-            serverChannel = serverBootstrap.childHandler(new ChannelInitializer<SocketChannel>() {
+            serverChannel = serverBootstrap
+                    .childHandler(new ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel ch) {
                             ChannelPipeline pipeline = ch.pipeline();
-//                            // TCP 拆包：以换行符作为一条消息的结束
-//                            pipeline.addLast(new LineBasedFrameDecoder(1024 * 1024));
-//                            // 字节转字符串
-//                            pipeline.addLast(new StringDecoder(CharsetUtil.UTF_8));
-//                            // 业务处理
-//                            pipeline.addLast(deviceMessageHandler);
 
+                            // 读空闲检测，后续启用心跳时再打开
+                             pipeline.addLast(new IdleStateHandler(
+                                     20, 0, 0, TimeUnit.SECONDS));
 
-//                            pipeline.addLast(new LineBasedFrameDecoder(1024 * 1024));
-
-//                            pipeline.addLast(new StringDecoder(CharsetUtil.UTF_8));
                             pipeline.addLast(new UavBinaryFrameDecoder());
-
-
-                            // 关键：负责将服务端返回的 String 编码成 ByteBuf
-//                            pipeline.addLast(new StringEncoder(CharsetUtil.UTF_8));
-
-                            // 设备身份认证
                             pipeline.addLast(binaryDeviceAuthHandler);
-
-                            // 遥测消息处理
-//                            pipeline.addLast(deviceMessageHandler);
-
                             pipeline.addLast(binaryDeviceMessageHandler);
+
+                            pipeline.addLast(deviceHeartbeatHandler);
 
                         }
                     })
@@ -97,31 +85,60 @@ public class NettyServer implements SmartLifecycle {
 
             running = true;
 
-            System.out.println("Netty TCP Server 启动成功，端口：" + nettyPort);
+            log.info("Netty TCP Server 启动成功，端口：{}", nettyPort);
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            serverChannel = null;
+            running = false;
+            throw new IllegalStateException("Netty 启动被中断", e);
+
+        } catch (Exception e) {
+            serverChannel = null;
+            running = false;
+            log.error("Netty TCP Server 启动失败，端口：{}", nettyPort, e);
             throw new IllegalStateException("Netty 启动失败", e);
         }
     }
 
+    /**
+     * 停止 Netty 服务
+     */
     @Override
-    public void stop() {
+    public synchronized void stop() {
 
         running = false;
 
-        if (serverChannel != null) {
-            serverChannel.close().syncUninterruptibly();
+        try {
+            if (serverChannel != null) {
+                serverChannel.close().syncUninterruptibly();
+                serverChannel = null;
+            }
+
+            bossGroup.shutdownGracefully().syncUninterruptibly();
+            workerGroup.shutdownGracefully().syncUninterruptibly();
+
+            log.info("Netty TCP Server 已停止");
+
+        } catch (Exception e) {
+            log.warn("Netty stop 过程异常", e);
         }
     }
 
     @Override
     public boolean isRunning() {
-        return running;
+        return running
+                && serverChannel != null
+                && serverChannel.isActive();
     }
 
     @Override
     public boolean isAutoStartup() {
         return true;
+    }
+
+    @Override
+    public int getPhase() {
+        return 10;
     }
 }

@@ -14,6 +14,5 @@ public final class DeviceChannelAttr {
     private DeviceChannelAttr() {
     }
 
-    public static final AttributeKey<DeviceSession> SESSION_KEY =
-            AttributeKey.valueOf("DEVICE_SESSION");
+    public static final AttributeKey<DeviceSession> SESSION_KEY = AttributeKey.valueOf("DEVICE_SESSION");
 }

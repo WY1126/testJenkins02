@@ -1,9 +1,11 @@
 package org.wangyao.testjenkins02.code.iotgateway.manager;
 
+import io.netty.channel.Channel;
 import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  *
@@ -14,61 +16,87 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class DeviceChannelManager {
 
-    /**
-     * deviceId -> DeviceSession
-     */
-    private final ConcurrentHashMap<String, DeviceSession> sessionMap = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, DeviceSession> sessionMap =
+            new ConcurrentHashMap<>();
+
+    private final ConcurrentHashMap<String, AtomicLong> epochMap =
+            new ConcurrentHashMap<>();
 
     /**
-     * 注册设备连接
+     * 注册新连接
      */
-    public DeviceSession register(DeviceSession newSession) {
+    public void register(DeviceSession newSession) {
 
         String deviceId = newSession.getDeviceId();
 
-        // 替换当前设备连接
+        long epoch = epochMap
+                .computeIfAbsent(deviceId, key -> new AtomicLong(0))
+                .incrementAndGet();
+
+        newSession.setEpoch(epoch);
+
         DeviceSession oldSession = sessionMap.put(deviceId, newSession);
 
-        // 关闭旧连接
-        if (oldSession != null && oldSession.getChannel() != null && oldSession.getChannel().isActive()) {
-            oldSession.getChannel().close();
+        System.out.println(
+                "设备连接注册：deviceId=" + deviceId
+                        + ", epoch=" + epoch
+        );
+
+        if (oldSession != null) {
+
+            System.out.println(
+                    "设备旧连接被替换：deviceId=" + deviceId
+                            + ", oldEpoch=" + oldSession.getEpoch()
+                            + ", newEpoch=" + epoch
+            );
+
+            Channel oldChannel = oldSession.getChannel();
+
+            if (oldChannel != null && oldChannel.isActive()) {
+                oldChannel.close();
+            }
         }
 
-        return oldSession;
-    }
-
-    /**
-     * 获取设备连接
-     */
-    public DeviceSession getSession(String deviceId) {
-        return sessionMap.get(deviceId);
     }
 
     /**
      * 判断是否为当前有效连接
      */
     public boolean isCurrentSession(DeviceSession session) {
+
         if (session == null) {
             return false;
         }
-        return sessionMap.get(session.getDeviceId()) == session;
+
+        DeviceSession current = sessionMap.get(session.getDeviceId());
+
+        return current != null
+                && current.getEpoch().equals(session.getEpoch());
     }
 
     /**
-     * 删除设备连接
+     * 注销连接
      */
     public boolean unregister(DeviceSession session) {
+
         if (session == null) {
             return false;
         }
 
-        return sessionMap.remove(session.getDeviceId(), session);
+        DeviceSession current = sessionMap.get(session.getDeviceId());
+
+        if (current == null) {
+            return false;
+        }
+
+        if (!current.getEpoch().equals(session.getEpoch())) {
+            return false;
+        }
+
+        return sessionMap.remove(session.getDeviceId(), current);
     }
 
-    /**
-     * 获取当前连接数量
-     */
-    public int getOnlineCount() {
-        return sessionMap.size();
+    public DeviceSession getSession(String deviceId) {
+        return sessionMap.get(deviceId);
     }
 }

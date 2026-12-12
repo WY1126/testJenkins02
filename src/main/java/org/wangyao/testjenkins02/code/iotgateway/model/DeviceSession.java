@@ -40,4 +40,13 @@ public class DeviceSession {
      * 连接状态
      */
     private boolean authenticated;
+
+    /**
+     * 连接版本号
+     */
+    private Long epoch;
+
+    public void refreshActiveTime() {
+        this.lastActiveTime = System.currentTimeMillis();
+    }
 }

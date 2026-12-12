@@ -2,59 +2,44 @@ package org.wangyao.testjenkins02.code.iotgateway.config;
 
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- *
- * @author WangYao
- * date: 2026/12/09/09:56
- * description:
- */
 @Configuration
 public class NettyConfig {
 
-    @Value("${netty.port:9000}")
-    private int port;
+    @Value("${iot.netty.port:9000}")
+    private Integer nettyPort;
 
-    @Value("${netty.boss-threads:1}")
-    private int bossThreads;
-
-    @Value("${netty.worker-threads:0}")
-    private int workerThreads;
-
-    @Bean(destroyMethod = "shutdownGracefully")
-    public EventLoopGroup bossGroup() {
-        return new NioEventLoopGroup(bossThreads);
+    @Bean
+    public Integer nettyPort() {
+        return nettyPort;
     }
 
-    @Bean(destroyMethod = "shutdownGracefully")
-    public EventLoopGroup workerGroup() {
-        return new NioEventLoopGroup(workerThreads);
+    @Bean(destroyMethod = "")
+    public NioEventLoopGroup bossGroup() {
+        return new NioEventLoopGroup(1);
+    }
+
+    @Bean(destroyMethod = "")
+    public NioEventLoopGroup workerGroup() {
+        return new NioEventLoopGroup();
     }
 
     @Bean
-    public ServerBootstrap serverBootstrap(
-            EventLoopGroup bossGroup,
-            EventLoopGroup workerGroup) {
-
+    public ServerBootstrap serverBootstrap(NioEventLoopGroup bossGroup, NioEventLoopGroup workerGroup) {
         ServerBootstrap bootstrap = new ServerBootstrap();
 
         bootstrap.group(bossGroup, workerGroup)
                 .channel(NioServerSocketChannel.class)
-                .option(ChannelOption.SO_BACKLOG, 1024)
-                .childOption(ChannelOption.SO_KEEPALIVE, true)
-                .childOption(ChannelOption.TCP_NODELAY, true);
+                // 关键：监听端口复用，缓解 TIME_WAIT 短时间绑不上
+                .option(ChannelOption.SO_REUSEADDR, true)
+                .option(ChannelOption.SO_BACKLOG, 128)
+                .childOption(ChannelOption.SO_KEEPALIVE, true);
 
         return bootstrap;
-    }
-
-    @Bean
-    public Integer nettyPort() {
-        return port;
     }
 }

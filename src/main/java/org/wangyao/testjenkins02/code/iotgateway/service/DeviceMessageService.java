@@ -3,6 +3,7 @@ package org.wangyao.testjenkins02.code.iotgateway.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
 
@@ -18,9 +19,15 @@ import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
 public class DeviceMessageService {
 
     private final DeviceStatusService deviceStatusService;
+    private final DeviceChannelManager deviceChannelManager;
 
     public void process(DeviceSession session,
                         DeviceTelemetry telemetry) {
+
+
+        if (!deviceChannelManager.isCurrentSession(session)) {
+            return;
+        }
 
         telemetry.setDeviceId(session.getDeviceId());
         telemetry.setProtocolType(session.getProtocolType());

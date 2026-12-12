@@ -28,6 +28,8 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
     private static final int AUTH_TYPE = 0x00;
     private static final int TELEMETRY_TYPE = 0x01;
 
+    private static final int HEART_TYPE = 0x03;
+
     private final DeviceAuthService authService;
     private final DeviceChannelManager channelManager;
 
@@ -60,7 +62,7 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
                     frame.readerIndex() + 2
             );
 
-            if (messageType != TELEMETRY_TYPE) {
+            if (messageType != TELEMETRY_TYPE && messageType != HEART_TYPE) {
                 ctx.close();
                 return;
             }

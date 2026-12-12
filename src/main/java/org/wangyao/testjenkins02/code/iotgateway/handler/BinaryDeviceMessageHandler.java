@@ -5,9 +5,9 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import org.springframework.stereotype.Component;
-import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
+import org.wangyao.testjenkins02.code.iotgateway.config.DeviceChannelAttr;
+import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.processor.DeviceTelemetryProcessor;
-import org.wangyao.testjenkins02.code.iotgateway.protocol.UavBinaryProtocolParser;
 
 /**
  *
@@ -27,9 +27,21 @@ public class BinaryDeviceMessageHandler
     }
 
     @Override
-    protected void channelRead0(
-            ChannelHandlerContext ctx,
-            ByteBuf frame) {
+    protected void channelRead0(ChannelHandlerContext ctx, ByteBuf frame) {
+        int messageType = frame.getUnsignedByte(2);
+
+        if (messageType == 0x03) {
+
+            DeviceSession session = ctx.channel()
+                    .attr(DeviceChannelAttr.SESSION_KEY)
+                    .get();
+
+            if (session != null && session.isAuthenticated()) {
+                session.refreshActiveTime();
+            }
+
+            return;
+        }
 
         byte[] data = new byte[frame.readableBytes()];
 
