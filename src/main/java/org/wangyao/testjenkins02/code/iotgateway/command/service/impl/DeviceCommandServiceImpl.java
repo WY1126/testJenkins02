@@ -478,8 +478,7 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
                         DeviceCommand command;
 
                         try {
-                            command = objectMapper.readValue(
-                                    json, DeviceCommand.class);
+                            command = objectMapper.readValue(json, DeviceCommand.class);
                         } catch (Exception e) {
                             operations.unwatch();
                             throw new IllegalStateException(
@@ -489,9 +488,7 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
                         // 3. 校验当前状态
                         if (command.getStatus() != DeviceCommandStatus.SENT) {
                             operations.unwatch();
-
-                            return new TimeoutTransition(
-                                    TimeoutAction.NOT_ELIGIBLE, null);
+                            return new TimeoutTransition(TimeoutAction.NOT_ELIGIBLE, null);
                         }
 
                         // 4. 校验发送轮次
@@ -507,21 +504,17 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
                         }
 
                         // 5. 判断是否还有重试机会
-                        if (command.getRetryCount()
-                                < command.getMaxRetryCount()) {
+                        if (command.getRetryCount() < command.getMaxRetryCount()) {
 
-                            command.setRetryCount(
-                                    command.getRetryCount() + 1);
+                            command.setRetryCount(command.getRetryCount() + 1);
 
-                            command.setLastSendTime(
-                                    System.currentTimeMillis());
+                            command.setLastSendTime(System.currentTimeMillis());
 
                             command.setResultMessage(null);
 
                             TimeoutAction action = TimeoutAction.RETRY;
 
-                            return saveTimeoutTransition(
-                                    operations, key, command, action);
+                            return saveTimeoutTransition(operations, key, command, action);
                         }
 
                         // 6. 达到最大重试次数，进入 TIMEOUT

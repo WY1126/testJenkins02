@@ -2,6 +2,7 @@ package org.wangyao.testjenkins02.code.iotgateway.handler;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
@@ -13,8 +14,10 @@ import org.wangyao.testjenkins02.code.iotgateway.model.DeviceInfo;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.service.DeviceAuthService;
 import org.wangyao.testjenkins02.code.iotgateway.service.DeviceStatusService;
+import org.wangyao.testjenkins02.code.iotgateway.shadow.service.DeviceShadowSyncService;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  *
@@ -40,12 +43,18 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
 
     private final DeviceStatusService deviceStatusService;
 
+    private final DeviceShadowSyncService shadowSyncService;
+
+    private final ScheduledExecutorService shadowSyncExecutor;
+
     public BinaryDeviceAuthHandler(
             DeviceAuthService authService,
-            DeviceChannelManager channelManager, DeviceStatusService deviceStatusService) {
+            DeviceChannelManager channelManager, DeviceStatusService deviceStatusService, DeviceShadowSyncService shadowSyncService, ScheduledExecutorService shadowSyncExecutor) {
         this.authService = authService;
         this.channelManager = channelManager;
         this.deviceStatusService = deviceStatusService;
+        this.shadowSyncService = shadowSyncService;
+        this.shadowSyncExecutor = shadowSyncExecutor;
     }
 
     @Override
@@ -113,7 +122,44 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
 
             channelManager.register(newSession);
 
-            sendAuthResponse(ctx, true);
+            sendAuthResponse(ctx, true).addListener(future -> {
+
+                if (!future.isSuccess()) {
+
+                    log.error("认证响应发送失败，deviceId={}",
+                            deviceInfo.getDeviceId(),
+                            future.cause());
+
+                    ctx.close();
+                    return;
+                }
+
+                log.info("设备认证完成，准备触发影子同步，deviceId={}",
+                        deviceInfo.getDeviceId());
+
+                // 不能在 Netty EventLoop 中执行 Redis 和业务查询
+                shadowSyncExecutor.execute(() -> {
+
+                    try {
+
+                        // 再次确认该连接仍然是设备当前连接
+                        if (!channelManager.isCurrentSession(newSession)) {
+                            log.warn("设备连接已被替换，取消影子同步，deviceId={}",
+                                    deviceInfo.getDeviceId());
+                            return;
+                        }
+
+                        shadowSyncService.syncDevice(
+                                deviceInfo.getDeviceId()
+                        );
+
+                    } catch (Exception e) {
+
+                        log.error("设备上线影子同步异常，deviceId={}",
+                                deviceInfo.getDeviceId(), e);
+                    }
+                });
+            });
 
             System.out.println(
                     "二进制设备认证成功：" + deviceInfo.getDeviceId()
@@ -189,7 +235,7 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
      * 返回二进制认证响应
      * 消息类型 02，Payload 1 字节：01 成功，00 失败
      */
-    private void sendAuthResponse(
+    private ChannelFuture sendAuthResponse(
             ChannelHandlerContext ctx,
             boolean success) {
 
@@ -206,7 +252,9 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
         frame[5] = (byte) (crc >> 8);
         frame[6] = (byte) crc;
 
-        ctx.writeAndFlush(Unpooled.wrappedBuffer(frame));
+        return ctx.writeAndFlush(
+                Unpooled.wrappedBuffer(frame)
+        );
     }
 
     private int crc16(byte[] data, int offset, int length) {

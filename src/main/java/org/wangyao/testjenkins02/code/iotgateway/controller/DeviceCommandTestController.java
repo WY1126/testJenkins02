@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.*;
 import org.wangyao.testjenkins02.code.iotgateway.command.entity.DeviceCommand;
 import org.wangyao.testjenkins02.code.iotgateway.command.enums.DeviceCommandStatus;
 import org.wangyao.testjenkins02.code.iotgateway.command.service.DeviceCommandService;
+import org.wangyao.testjenkins02.code.iotgateway.shadow.entity.DeviceShadow;
+import org.wangyao.testjenkins02.code.iotgateway.shadow.service.DeviceShadowService;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -16,6 +18,8 @@ import java.util.Map;
 public class DeviceCommandTestController {
 
     private final DeviceCommandService deviceCommandService;
+
+    private final DeviceShadowService deviceShadowService;
 
     @PostMapping("/command")
     public String sendCommand() {
@@ -40,5 +44,14 @@ public class DeviceCommandTestController {
         boolean result = deviceCommandService.sendCommand(command);
 
         return result ? "指令已提交发送" : "指令发送失败";
+    }
+
+    @GetMapping("aaa")
+    public void sendCommand2() {
+        Map<String, Object> updates = new HashMap<>();
+
+        updates.put("maxAltitude", 120);
+
+        deviceShadowService.updateDesired("UAV002", updates);
     }
 }

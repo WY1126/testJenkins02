@@ -31,9 +31,14 @@ public class DeviceShadow implements Serializable {
     private Map<String, Object> reported = new HashMap<>();
 
     /**
-     * 影子版本号
+     * 整个影子文档版本
      */
     private Long version = 0L;
+
+    /**
+     * Desired 配置版本
+     */
+    private Long desiredVersion = 0L;
 
     /**
      * 更新时间
