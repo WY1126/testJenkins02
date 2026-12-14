@@ -3,7 +3,11 @@ package org.wangyao.testjenkins02.code.iotgateway.manager;
 import io.netty.channel.Channel;
 import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
+import org.wangyao.testjenkins02.code.iotgateway.shadow.entity.DeviceShadow;
+import org.wangyao.testjenkins02.code.iotgateway.shadow.service.DeviceShadowService;
 
+import javax.annotation.Resource;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -21,6 +25,9 @@ public class DeviceChannelManager {
 
     private final ConcurrentHashMap<String, AtomicLong> epochMap =
             new ConcurrentHashMap<>();
+
+    @Resource
+    private DeviceShadowService deviceShadowService;
 
     /**
      * 注册新连接
@@ -55,6 +62,18 @@ public class DeviceChannelManager {
             if (oldChannel != null && oldChannel.isActive()) {
                 oldChannel.close();
             }
+        }
+
+        DeviceShadow shadow =
+                deviceShadowService.getShadow(deviceId);
+
+        Map<String, Object> delta =
+                deviceShadowService.calculateDelta(shadow);
+
+        if (!delta.isEmpty()) {
+
+            // 将差异状态发送给设备
+            // 下一步实现统一设备消息下发
         }
 
     }

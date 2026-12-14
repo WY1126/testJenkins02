@@ -6,6 +6,9 @@ import org.springframework.stereotype.Service;
 import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
+import org.wangyao.testjenkins02.code.iotgateway.service.impl.DeviceTelemetryOrderService;
+
+import javax.annotation.Resource;
 
 /**
  *
@@ -15,39 +18,47 @@ import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
  */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class DeviceMessageService {
 
-    private final DeviceStatusService deviceStatusService;
-    private final DeviceChannelManager deviceChannelManager;
+    @Resource
+    private DeviceChannelManager deviceChannelManager;
 
-    public void process(DeviceSession session,
-                        DeviceTelemetry telemetry) {
+    @Resource
+    private DeviceStatusService deviceStatusService;
 
+    @Resource
+    private DeviceTelemetryOrderService orderService;
 
+    public void process(
+            DeviceSession session,
+            DeviceTelemetry telemetry) {
+
+        // 1. 检查连接是否仍然有效
         if (!deviceChannelManager.isCurrentSession(session)) {
             return;
         }
 
+        // 2. 设置设备信息
         telemetry.setDeviceId(session.getDeviceId());
         telemetry.setProtocolType(session.getProtocolType());
         telemetry.setReceiveTime(System.currentTimeMillis());
 
-        // 1. 更新 Redis 最新状态
+        // 3. 判断遥测是否过期
+        if (!orderService.isLatest(telemetry)) {
+
+            System.out.println(
+                    "拒绝过期遥测：deviceId="
+                            + telemetry.getDeviceId()
+                            + ", reportTime="
+                            + telemetry.getReportTime()
+            );
+
+            return;
+        }
+
+        // 4. 更新 Redis 最新状态
         deviceStatusService.updateStatus(session, telemetry);
 
-        // 2. 保存历史遥测（下一步接数据库）
-        log.info("保存历史遥测: deviceId={}, battery={}, altitude={}",
-                telemetry.getDeviceId(),
-                telemetry.getBattery(),
-                telemetry.getAltitude());
-
-        // 3. 检查低电量告警
-        if (telemetry.getBattery() != null
-                && telemetry.getBattery() < 20) {
-            log.warn("设备低电量告警: deviceId={}, battery={}",
-                    session.getDeviceId(),
-                    telemetry.getBattery());
-        }
+        // 5. 后续业务处理
     }
 }

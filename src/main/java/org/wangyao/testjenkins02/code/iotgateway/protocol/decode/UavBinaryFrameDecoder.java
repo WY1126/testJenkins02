@@ -55,8 +55,8 @@ public class UavBinaryFrameDecoder extends ByteToMessageDecoder {
             int msgType = in.getUnsignedByte(start + 2);
             int payloadLength = in.getUnsignedByte(start + 3);
 
-            // 只允许认证帧和遥测帧
-            if (msgType != 0x00 && msgType != 0x01 && msgType != 0x03) {
+            // 只允许认证帧和遥测帧 心跳帧 命令帧
+            if (msgType != 0x00 && msgType != 0x01 && msgType != 0x03 && msgType != 0x04 && msgType != 0x05) {
                 log.warn("未知消息类型: {}", msgType);
                 in.skipBytes(1);
                 continue;

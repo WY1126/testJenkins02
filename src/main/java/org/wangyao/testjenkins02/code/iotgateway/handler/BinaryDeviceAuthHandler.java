@@ -5,6 +5,7 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.iotgateway.config.DeviceChannelAttr;
 import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
@@ -23,12 +24,16 @@ import java.nio.charset.StandardCharsets;
  */
 @Component
 @ChannelHandler.Sharable
+@Slf4j
 public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf> {
 
     private static final int AUTH_TYPE = 0x00;
     private static final int TELEMETRY_TYPE = 0x01;
 
     private static final int HEART_TYPE = 0x03;
+
+    private static final int COMMAND_TYPE = 0x05;
+
 
     private final DeviceAuthService authService;
     private final DeviceChannelManager channelManager;
@@ -62,7 +67,7 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
                     frame.readerIndex() + 2
             );
 
-            if (messageType != TELEMETRY_TYPE && messageType != HEART_TYPE) {
+            if (messageType != TELEMETRY_TYPE && messageType != HEART_TYPE && messageType != COMMAND_TYPE) {
                 ctx.close();
                 return;
             }
@@ -226,13 +231,26 @@ public class BinaryDeviceAuthHandler extends SimpleChannelInboundHandler<ByteBuf
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
 
-        DeviceSession session = ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).get();
+        DeviceSession session =
+                ctx.channel().attr(DeviceChannelAttr.SESSION_KEY).get();
+
+        log.warn("设备连接断开，deviceId={}, channelId={}, active={}",
+                session == null ? null : session.getDeviceId(),
+                ctx.channel().id(),
+                ctx.channel().isActive());
+
         if (session != null) {
+
             boolean removed = channelManager.unregister(session);
+
+            log.info("设备注销结果：deviceId={}, removed={}",
+                    session.getDeviceId(), removed);
+
             if (removed) {
                 deviceStatusService.markOffline(session.getDeviceId());
             }
         }
+
         super.channelInactive(ctx);
     }
 

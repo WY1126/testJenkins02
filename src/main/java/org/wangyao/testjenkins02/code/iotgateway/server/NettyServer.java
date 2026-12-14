@@ -69,7 +69,7 @@ public class NettyServer implements SmartLifecycle {
 
                             // 读空闲检测，后续启用心跳时再打开
                              pipeline.addLast(new IdleStateHandler(
-                                     20, 0, 0, TimeUnit.SECONDS));
+                                     60, 0, 0, TimeUnit.SECONDS));
 
                             pipeline.addLast(new UavBinaryFrameDecoder());
                             pipeline.addLast(binaryDeviceAuthHandler);
