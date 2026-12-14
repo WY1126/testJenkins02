@@ -7,10 +7,7 @@ import org.wangyao.testjenkins02.code.iotgateway.command.enums.DeviceCommandStat
 import java.util.Map;
 
 /**
- *
- * @author WangYao
- * date: 2026/12/13/18:00
- * description: 设备指令
+ * 设备指令
  */
 @Data
 @Builder
@@ -18,6 +15,7 @@ public class DeviceCommand {
 
     /**
      * 指令唯一ID
+     * 对应二进制协议中的 4 字节无符号整数
      */
     private String commandId;
 
@@ -46,21 +44,24 @@ public class DeviceCommand {
      */
     private Long createTime;
 
-
     /**
      * 指令状态
      */
-    private DeviceCommandStatus status;
+    @Builder.Default
+    private DeviceCommandStatus status = DeviceCommandStatus.PENDING;
 
     /**
      * 已重试次数
+     * 首次发送不计入重试次数
      */
-    private Integer retryCount;
+    @Builder.Default
+    private Integer retryCount = 0;
 
     /**
      * 最大重试次数
      */
-    private Integer maxRetryCount;
+    @Builder.Default
+    private Integer maxRetryCount = 3;
 
     /**
      * 最后发送时间
@@ -68,13 +69,13 @@ public class DeviceCommand {
     private Long lastSendTime;
 
     /**
-     * ACK 超时时间
+     * ACK 超时时间，单位毫秒
      */
-    private Long timeoutMillis;
+    @Builder.Default
+    private Long timeoutMillis = 10_000L;
 
     /**
      * 设备执行结果
      */
     private String resultMessage;
-
 }

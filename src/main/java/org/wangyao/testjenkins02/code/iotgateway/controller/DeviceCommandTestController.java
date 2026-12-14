@@ -3,6 +3,7 @@ package org.wangyao.testjenkins02.code.iotgateway.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.wangyao.testjenkins02.code.iotgateway.command.entity.DeviceCommand;
+import org.wangyao.testjenkins02.code.iotgateway.command.enums.DeviceCommandStatus;
 import org.wangyao.testjenkins02.code.iotgateway.command.service.DeviceCommandService;
 
 import java.util.Collections;
@@ -29,6 +30,11 @@ public class DeviceCommandTestController {
                 .shadowVersion(3L)
                 .params(params)
                 .createTime(System.currentTimeMillis())
+                .status(DeviceCommandStatus.PENDING)
+                .retryCount(0)
+                .maxRetryCount(3)
+                .timeoutMillis(10_000L)
+                .lastSendTime(null)
                 .build();
 
         boolean result = deviceCommandService.sendCommand(command);
