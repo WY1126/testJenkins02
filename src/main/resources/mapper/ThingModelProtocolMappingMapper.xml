@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.wangyao.testjenkins02.code.iotgateway.thingmodel.mapper.ThingModelProtocolMappingMapper">
+    <select id="selectByModelAndMessage" resultType="org.wangyao.testjenkins02.code.iotgateway.thingmodel.entity.ThingModelProtocolMapping">
+        SELECT
+            m.id,
+            m.thing_model_id,
+            m.property_id,
+            m.direction,
+            m.message_type,
+            m.payload_offset,
+            m.byte_length,
+            m.wire_data_type,
+            m.byte_order,
+            m.scale_factor,
+            m.add_offset,
+            p.identifier,
+            p.property_name,
+            p.data_type,
+            p.access_mode,
+            p.unit,
+            p.min_value,
+            p.max_value
+        FROM iot_thing_model_protocol_mapping m
+        JOIN iot_thing_model_property p
+            ON p.id = m.property_id
+        WHERE m.thing_model_id = #{thingModelId}
+          AND m.direction = #{direction}
+          AND m.message_type = #{messageType}
+        ORDER BY m.payload_offset;
+    </select>
+</mapper>

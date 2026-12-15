@@ -10,6 +10,8 @@ import org.wangyao.testjenkins02.code.iotgateway.model.DeviceStatus;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
 import org.wangyao.testjenkins02.code.iotgateway.service.DeviceStatusService;
 
+import java.util.Map;
+
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -93,5 +95,39 @@ public class DeviceStatusServiceImpl implements DeviceStatusService {
             log.error("查询设备状态失败: {}", deviceId, e);
             return null;
         }
+    }
+    @Override
+    public void updateTelemetry(
+            String deviceId,
+            Map<String, Object> properties,
+            long reportTime) {
+
+        long reportTimeMillis = reportTime * 1000L;
+
+        DeviceStatus current = getStatus(deviceId);
+
+        if (current != null
+                && current.getReportTime() != null
+                && reportTimeMillis <= current.getReportTime()) {
+
+            log.warn("忽略过期遥测，deviceId={}, reportTime={}",
+                    deviceId, reportTimeMillis);
+            return;
+        }
+
+        DeviceStatus status = current == null
+                ? new DeviceStatus()
+                : current;
+
+        status.setDeviceId(deviceId);
+        status.setProperties(properties);
+        status.setReportTime(reportTimeMillis);
+        status.setUpdateTime(System.currentTimeMillis());
+
+        saveStatus(status);
+    }
+
+    private void saveStatus(DeviceStatus status) {
+
     }
 }

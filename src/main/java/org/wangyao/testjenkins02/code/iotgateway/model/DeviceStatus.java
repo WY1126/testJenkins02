@@ -3,6 +3,7 @@ package org.wangyao.testjenkins02.code.iotgateway.model;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.Map;
 
 /**
  * 设备最新状态
@@ -44,4 +45,10 @@ public class DeviceStatus implements Serializable {
      * 协议类型
      */
     private String protocolType;
+
+
+    private long updateTime;
+
+    private Map<String, Object> properties;
+
 }

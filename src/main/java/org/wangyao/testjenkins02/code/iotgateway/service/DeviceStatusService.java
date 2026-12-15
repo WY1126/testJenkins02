@@ -4,6 +4,8 @@ import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceStatus;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceTelemetry;
 
+import java.util.Map;
+
 /**
  *
  * @author WangYao
@@ -26,4 +28,6 @@ public interface DeviceStatusService {
      * 查询设备最新状态
      */
     DeviceStatus getStatus(String deviceId);
+
+    void updateTelemetry(String deviceId, Map<String, Object> properties, long reportTime);
 }

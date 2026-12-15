@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.wangyao.testjenkins02.code.iotgateway.thingmodel.mapper.DeviceMapper">
+
+    <select id="getBinding" resultType="org.wangyao.testjenkins02.code.iotgateway.model.DeviceModelBinding">
+        SELECT
+            device_id,
+            product_id,
+            thing_model_id,
+            protocol_type
+        FROM iot_device
+        WHERE device_id = #{deviceId};
+    </select>
+</mapper>
