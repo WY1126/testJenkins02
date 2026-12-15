@@ -1,12 +1,13 @@
 package org.wangyao.testjenkins02;
 
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})
+@SpringBootApplication
 @EnableScheduling
+@MapperScan("org.wangyao.testjenkins02.code.iotgateway.thingmodel.mapper")
 public class TestJenkins02Application {
 
     public static void main(String[] args) {

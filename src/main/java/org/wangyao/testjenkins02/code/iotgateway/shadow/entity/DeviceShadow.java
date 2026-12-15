@@ -44,4 +44,10 @@ public class DeviceShadow implements Serializable {
      * 更新时间
      */
     private Long updateTime;
+
+    /**
+     * 设备已经应用的期望配置版本
+     */
+    private Long reportedVersion = 0L;
+
 }

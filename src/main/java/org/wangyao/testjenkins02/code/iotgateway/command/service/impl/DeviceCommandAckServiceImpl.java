@@ -13,6 +13,7 @@ import org.wangyao.testjenkins02.code.iotgateway.command.enums.DeviceCommandStat
 import org.wangyao.testjenkins02.code.iotgateway.command.service.DeviceCommandAckService;
 import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
+import org.wangyao.testjenkins02.code.iotgateway.shadow.service.impl.DeviceCommandShadowUpdater;
 
 import java.util.List;
 import java.util.Objects;
@@ -33,6 +34,10 @@ public class DeviceCommandAckServiceImpl
     private final ObjectMapper objectMapper;
 
     private final DeviceChannelManager channelManager;
+
+    private static final String SHADOW_KEY_PREFIX = "iot:device:shadow:";
+
+    private final DeviceCommandShadowUpdater shadowUpdater;
 
     @Override
     public void handleAck(
@@ -107,19 +112,20 @@ public class DeviceCommandAckServiceImpl
     /**
      * 使用 WATCH + MULTI 原子更新 ACK 状态
      */
-    private AckUpdateResult updateAckAtomically(
-            String key,
-            String deviceId,
-            boolean success) {
+    private AckUpdateResult updateAckAtomically(String key, String deviceId, boolean success) {
 
         return redisTemplate.execute(new SessionCallback<AckUpdateResult>() {
 
             @Override
-            public AckUpdateResult execute(
-                    RedisOperations operations) throws DataAccessException {
+            public AckUpdateResult execute(RedisOperations operations) throws DataAccessException {
+
+                String shadowKey = SHADOW_KEY_PREFIX + deviceId;
 
                 // 1. 监视 Redis Key
                 operations.watch(key);
+
+                // 监视 设备影子 key
+                operations.watch(shadowKey);
 
                 // 2. 读取指令
                 String json = (String) operations.opsForValue().get(key);
@@ -132,10 +138,7 @@ public class DeviceCommandAckServiceImpl
                 DeviceCommand command;
 
                 try {
-                    command = objectMapper.readValue(
-                            json,
-                            DeviceCommand.class
-                    );
+                    command = objectMapper.readValue(json, DeviceCommand.class);
                 } catch (Exception e) {
                     operations.unwatch();
                     throw new IllegalStateException("指令 JSON 解析失败", e);
@@ -152,35 +155,44 @@ public class DeviceCommandAckServiceImpl
                     operations.unwatch();
                     return AckUpdateResult.INVALID_STATUS;
                 }
-
+                String updatedShadowJson = null;
                 // 5. 修改指令状态
                 if (success) {
                     command.setStatus(DeviceCommandStatus.ACK_SUCCESS);
                     command.setResultMessage("设备执行成功");
+                    // 只有配置类指令需要同步 Reported
+                    if ("UPDATE_CONFIG".equals(command.getCommandType())) {
+                        updatedShadowJson = shadowUpdater.updateReportedJson(
+                                operations,
+                                shadowKey,
+                                command);
+                    }
                 } else {
                     command.setStatus(DeviceCommandStatus.ACK_FAILED);
                     command.setResultMessage("设备执行失败");
                 }
-
                 try {
-                    String updatedJson = objectMapper.writeValueAsString(command);
-
-                    // 6. 开启 Redis 事务
+                    String updatedCommandJson = objectMapper.writeValueAsString(command);
                     operations.multi();
-
-                    // 7. 写入更新后的指令
+                    // 更新命令状态
                     operations.opsForValue().set(
                             key,
-                            updatedJson,
+                            updatedCommandJson,
                             24,
-                            TimeUnit.HOURS
-                    );
+                            TimeUnit.HOURS);
 
-                    // 8. 提交事务
+                    // 如果 Reported 确实发生变化，同时更新设备影子
+                    if (updatedShadowJson != null) {
+                        operations.opsForValue().set(
+                                shadowKey,
+                                updatedShadowJson);
+                    }
+
+                    // 提交事务
                     List<Object> execResult = operations.exec();
 
-                    // null 表示 WATCH 冲突，事务未成功执行
                     if (execResult == null) {
+                        // WATCH 冲突，交给外层重新读取后处理
                         return AckUpdateResult.CONFLICT;
                     }
 

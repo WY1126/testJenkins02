@@ -9,6 +9,24 @@ spring:
     database: 0
     timeout: 3000ms
 
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://172.25.230.230:5432/db_default?currentSchema=public&stringtype=unspecified
+    username: admin
+    password: Admin@123456
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+
+# Mapper 全部使用 MyBatis-Plus BaseMapper，无需 XML。
+# 显式指定路径，避免加载遗留的无效 BladeWyMapper.xml。
+mybatis-plus:
+  mapper-locations: classpath*:mapper/thingmodel/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+
 
 netty:
   port: 9000
