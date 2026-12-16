@@ -1,5 +1,6 @@
 package org.wangyao.testjenkins02.code.iotgateway.service;
 
+import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Service;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceModelBinding;
 

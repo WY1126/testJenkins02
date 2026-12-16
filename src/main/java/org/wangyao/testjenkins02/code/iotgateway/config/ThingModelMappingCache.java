@@ -38,13 +38,10 @@ public class ThingModelMappingCache {
         String key = thingModelId + ":" + direction + ":" + messageType;
 
         try {
-            return cache.get(key, () ->
-                    mappingMapper.selectByModelAndMessage(
+            return cache.get(key, () -> mappingMapper.selectByModelAndMessage(
                             thingModelId,
                             direction,
-                            messageType
-                    )
-            );
+                            messageType));
         } catch (ExecutionException e) {
             throw new IllegalStateException("加载物模型协议映射失败", e);
         }

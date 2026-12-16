@@ -18,8 +18,9 @@ public class DeviceModelBindingServiceImpl implements DeviceModelBindingService 
 
     @Resource
     private DeviceMapper deviceMapper;
+
     @Override
     public DeviceModelBinding getBinding(String deviceId) {
-        return deviceMapper.getBinding();
+        return deviceMapper.getBinding(deviceId);
     }
 }

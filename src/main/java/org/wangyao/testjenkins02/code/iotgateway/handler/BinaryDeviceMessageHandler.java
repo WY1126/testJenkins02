@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.iotgateway.command.service.DeviceCommandAckService;
 import org.wangyao.testjenkins02.code.iotgateway.config.DeviceChannelAttr;
+import org.wangyao.testjenkins02.code.iotgateway.event.parser.DeviceEventParser;
+import org.wangyao.testjenkins02.code.iotgateway.event.processor.DeviceEventProcessor;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.processor.DeviceTelemetryProcessor;
 
@@ -27,10 +29,16 @@ public class BinaryDeviceMessageHandler
 
     private final DeviceCommandAckService ackService;
 
+    private final DeviceEventParser deviceEventParser;
 
-    public BinaryDeviceMessageHandler(DeviceTelemetryProcessor processor, DeviceCommandAckService ackService) {
+    private final DeviceEventProcessor deviceEventProcessor;
+
+
+    public BinaryDeviceMessageHandler(DeviceTelemetryProcessor processor, DeviceCommandAckService ackService, DeviceEventParser deviceEventParser, DeviceEventProcessor deviceEventProcessor) {
         this.processor = processor;
         this.ackService = ackService;
+        this.deviceEventParser = deviceEventParser;
+        this.deviceEventProcessor = deviceEventProcessor;
     }
 
 
@@ -83,6 +91,19 @@ public class BinaryDeviceMessageHandler
 
             System.out.println("0x05");
             handleAck(ctx, frame);
+            return;
+        }
+
+        // 事件帧
+        if (messageType == 0x06) {
+
+            System.out.println("0x06");
+            byte[] payload = new byte[frame.readableBytes() - 6];
+
+            frame.getBytes(frame.readerIndex() + 4, payload);
+
+            deviceEventProcessor.process(ctx, payload);
+
             return;
         }
 

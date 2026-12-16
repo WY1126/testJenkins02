@@ -25,6 +25,12 @@ mybatis-plus:
   mapper-locations: classpath*:mapper/thingmodel/*.xml
   configuration:
     map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+logging:
+  level:
+    # 改成你自己 mapper 包：打印这个包下 mapper 的 debug（SQL）
+    org.wangyao.testjenkins02.code.iotgateway.thingmodel.mapper: DEBUG
 
 
 

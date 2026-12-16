@@ -129,5 +129,7 @@ public class DeviceStatusServiceImpl implements DeviceStatusService {
 
     private void saveStatus(DeviceStatus status) {
 
+        log.info("saveStatus 还没有定义");
+
     }
 }

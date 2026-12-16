@@ -71,8 +71,7 @@ public class DeviceTelemetryProcessor {
             }
 
             // 2. 获取设备物模型绑定关系
-            DeviceModelBinding binding =
-                    bindingService.getBinding(session.getDeviceId());
+            DeviceModelBinding binding = bindingService.getBinding(session.getDeviceId());
 
             if (binding == null || binding.getThingModelId() == null) {
                 log.warn("设备没有绑定物模型，deviceId={}",
@@ -127,8 +126,7 @@ public class DeviceTelemetryProcessor {
                     reportTime
             );
 
-            log.info("物模型遥测解析成功，deviceId={}, properties={}",
-                    session.getDeviceId(), properties);
+            log.info("物模型遥测解析成功，deviceId={}, properties={}", session.getDeviceId(), properties);
 
         } catch (Exception e) {
             log.error("设备遥测处理失败，deviceId={}",
