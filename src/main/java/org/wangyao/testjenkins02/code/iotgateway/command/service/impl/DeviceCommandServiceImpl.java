@@ -14,7 +14,7 @@ import org.wangyao.testjenkins02.code.iotgateway.manager.DeviceChannelManager;
 import org.wangyao.testjenkins02.code.iotgateway.command.entity.DeviceCommand;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.command.service.DeviceCommandService;
-import org.wangyao.testjenkins02.code.iotgateway.protocol.decode.BinaryCommandEncoder;
+import org.wangyao.testjenkins02.code.iotgateway.protocol.encode.BinaryCommandEncoder;
 
 import java.util.List;
 import java.util.Objects;

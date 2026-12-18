@@ -1,17 +1,24 @@
 package org.wangyao.testjenkins02.code.iotgateway.handler;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.wangyao.testjenkins02.code.iotgateway.command.service.DeviceCommandAckService;
 import org.wangyao.testjenkins02.code.iotgateway.config.DeviceChannelAttr;
+import org.wangyao.testjenkins02.code.iotgateway.event.entity.DeviceEventMessage;
 import org.wangyao.testjenkins02.code.iotgateway.event.parser.DeviceEventParser;
 import org.wangyao.testjenkins02.code.iotgateway.event.processor.DeviceEventProcessor;
+import org.wangyao.testjenkins02.code.iotgateway.event.service.ThingModelEventService;
 import org.wangyao.testjenkins02.code.iotgateway.model.DeviceSession;
 import org.wangyao.testjenkins02.code.iotgateway.processor.DeviceTelemetryProcessor;
+import org.wangyao.testjenkins02.code.iotgateway.protocol.encode.DeviceEventAckEncoder;
+
+import javax.annotation.Resource;
 
 /**
  *
@@ -22,6 +29,7 @@ import org.wangyao.testjenkins02.code.iotgateway.processor.DeviceTelemetryProces
 @Component
 @ChannelHandler.Sharable
 @Slf4j
+@AllArgsConstructor
 public class BinaryDeviceMessageHandler
         extends SimpleChannelInboundHandler<ByteBuf> {
 
@@ -34,12 +42,9 @@ public class BinaryDeviceMessageHandler
     private final DeviceEventProcessor deviceEventProcessor;
 
 
-    public BinaryDeviceMessageHandler(DeviceTelemetryProcessor processor, DeviceCommandAckService ackService, DeviceEventParser deviceEventParser, DeviceEventProcessor deviceEventProcessor) {
-        this.processor = processor;
-        this.ackService = ackService;
-        this.deviceEventParser = deviceEventParser;
-        this.deviceEventProcessor = deviceEventProcessor;
-    }
+    private final ThingModelEventService thingModelEventService;
+
+    private final DeviceEventAckEncoder deviceEventAckEncoder;
 
 
     private void handleAck(ChannelHandlerContext ctx, ByteBuf frame) {
@@ -104,6 +109,30 @@ public class BinaryDeviceMessageHandler
 
             deviceEventProcessor.process(ctx, payload);
 
+            return;
+        }
+
+
+        // 设备事件
+        if (messageType == 0x06) {
+
+            System.out.println("0x06");
+            byte[] payload = new byte[frame.readableBytes() - 6];
+
+            DeviceEventMessage event = deviceEventProcessor.process(ctx, payload);
+
+            if (event == null) {
+                return;
+            }
+
+            boolean success = thingModelEventService.handleEvent(event);
+
+            byte[] ack = deviceEventAckEncoder.encode(
+                    event.getEventId(),
+                    success
+            );
+
+            ctx.writeAndFlush(Unpooled.wrappedBuffer(ack));
             return;
         }
 

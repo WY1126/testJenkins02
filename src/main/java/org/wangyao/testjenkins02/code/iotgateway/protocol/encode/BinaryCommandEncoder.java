@@ -1,4 +1,4 @@
-package org.wangyao.testjenkins02.code.iotgateway.protocol.decode;
+package org.wangyao.testjenkins02.code.iotgateway.protocol.encode;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -9,7 +9,7 @@ import org.wangyao.testjenkins02.code.iotgateway.command.entity.DeviceCommand;
  *
  * @author WangYao
  * date: 2026/12/13/18:31
- * description: 二进制命令解码
+ * description: 二进制命令编码器
  */
 @Component
 public class BinaryCommandEncoder {
